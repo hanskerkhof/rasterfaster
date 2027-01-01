@@ -3,9 +3,12 @@
 It is a separate process on port 8101: the API of the 3d-tool (backend/, port 8100) does not know about it. From backend/ it only imports
 helpers, and it writes nothing outside the library's GENERATED folder except deleted labels (<backup>/_GENERATOR_DELETED).
 
-Run: backend/.venv1/bin/python GENERATOR/api.py      (env: RF_ROOT, RF_BACKUP, RF_DOCS, RF_GENERATOR_PORT)
+It also serves the built app (frontend/3d-generator, `npm run build`) at http://localhost:8101, from where it can be installed as a PWA.
+
+Run: backend/.venv1/bin/python GENERATOR/api.py      (env: RF_ROOT, RF_BACKUP, RF_DOCS, RF_GENERATOR_PORT, RF_GENERATOR_FRONTEND)
 
     GET    /api/generator/info              what the page needs: letter widths of label.scad, the library folder, what is missing
+    GET    /api/generator/events            server-sent events: the version of the built app, again when a new build appears
     GET    /api/generator/font              DIN Condensed Bold, for the live preview
     GET    /api/generator/labels            the generated labels, newest first
     POST   /api/generator/labels            make (or remake) one: two STL files and a .label.json with the fields
@@ -15,6 +18,8 @@ Run: backend/.venv1/bin/python GENERATOR/api.py      (env: RF_ROOT, RF_BACKUP, R
 GENERATOR/label.scad is the only description of the geometry: the STL files are made with OpenSCAD from it.
 Env: RF_GENERATED (folder inside the library, default GENERATED/LABELS), RF_OPENSCAD, RF_LABEL_FONT.
 """
+import asyncio
+import hashlib
 import importlib.util
 import io
 import json
@@ -28,11 +33,12 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 import uvicorn
-from fastapi import APIRouter, FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse, Response
+from fastapi import APIRouter, FastAPI, HTTPException, Query, Request
+from fastapi.responses import FileResponse, Response, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
 sourceDir = Path(__file__).resolve().parent
@@ -43,6 +49,8 @@ import appconfig  # noqa: E402  (where the library, the backups and the document
 from rf_library import ops  # noqa: E402
 
 sidecarSuffix = ".label.json"
+# files the browser must always re-check, or a new build is not noticed
+revalidatedFiles = {"", "index.html", "ngsw.json", "ngsw-worker.js", "manifest.webmanifest"}
 noControls = r"^[^\x00-\x1f\x7f]*$"
 
 
@@ -54,6 +62,7 @@ class LabelFields(BaseModel):
     line2: str = Field(default="", max_length=60, pattern=noControls)
     value2: str = Field(default="", max_length=60, pattern=noControls)
     capHeight: float = Field(default=0, ge=0, le=14)  # 0: automatic
+    units: Literal[4, 6] = 6  # width on the 20 mm grid
 
     @field_validator("prefix", "name")
     @classmethod
@@ -95,7 +104,7 @@ def scad_string(text: str) -> str:
 
 def render_stl(openscad: str, fields: LabelFields, part: str, target: Path) -> None:
     values = {"part": part, "line1": fields.line1, "value1": fields.value1, "line2": fields.line2, "value2": fields.value2}
-    command = [openscad, "-o", str(target), "-D", f"cap_height={fields.capHeight}"]
+    command = [openscad, "-o", str(target), "-D", f"cap_height={fields.capHeight}", "-D", f"grid_units={fields.units}"]
     for key, value in values.items():
         command += ["-D", f"{key}={scad_string(value)}"]
     try:
@@ -107,6 +116,30 @@ def render_stl(openscad: str, fields: LabelFields, part: str, target: Path) -> N
         raise HTTPException(status_code=422, detail=errors[0] if errors else "OpenSCAD could not make this label")
 
 
+def build_state(directory: Path | None) -> dict | None:
+    """Which build of the app is on disk: its version and an id that changes with every build. None while there is none (or it is being written)."""
+    if directory is None:
+        return None
+    try:
+        data = (directory / "ngsw.json").read_bytes()
+        return {"version": str(json.loads(data)["appData"]["version"]), "build": hashlib.sha1(data).hexdigest()[:12]}
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+async def build_events(directory: Path | None, disconnected, seconds: float = 2):
+    """The event stream: the build now, then every new one; a comment in between keeps a dead connection from staying open."""
+    sent = None
+    while not await disconnected():
+        state = build_state(directory)
+        if state and state != sent:
+            sent = state
+            yield f"event: build\ndata: {json.dumps(state)}\n\n"
+        else:
+            yield ": waiting\n\n"
+        await asyncio.sleep(seconds)
+
+
 def load_3mf_builder():
     spec = importlib.util.spec_from_file_location("rf_make3mf", sourceDir / "make3mf.py")
     module = importlib.util.module_from_spec(spec)
@@ -114,7 +147,7 @@ def load_3mf_builder():
     return module.build_3mf
 
 
-def create_router(libraryRoot: Path, backupRoot: Path, documentsRoot: Path) -> APIRouter:
+def create_router(libraryRoot: Path, backupRoot: Path, documentsRoot: Path, built: Path | None = None) -> APIRouter:
     router = APIRouter(prefix="/api/generator")
     folderName = os.environ.get("RF_GENERATED", "GENERATED/LABELS").strip("/")
     folder = libraryRoot / folderName
@@ -150,6 +183,10 @@ def create_router(libraryRoot: Path, backupRoot: Path, documentsRoot: Path) -> A
             missing.append("the DIN Condensed font")
         widths = letter_widths((sourceDir / "label.scad").read_text()) if (sourceDir / "label.scad").is_file() else {}
         return {"widths": widths, "folder": folderName, "missing": missing}
+
+    @router.get("/events")
+    async def events(request: Request):
+        return StreamingResponse(build_events(built, request.is_disconnected), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
     @router.get("/font")
     def font():
@@ -223,12 +260,31 @@ def create_router(libraryRoot: Path, backupRoot: Path, documentsRoot: Path) -> A
     return router
 
 
+def mount_app(app: FastAPI, directory: Path) -> bool:
+    """Serves the built app at / (after the API routes). Returns whether there was a build."""
+    if not (directory / "index.html").is_file():
+        return False
+
+    @app.middleware("http")
+    async def revalidate_shell(request, call_next):
+        response = await call_next(request)
+        if request.url.path.rsplit("/", 1)[-1] in revalidatedFiles:
+            response.headers["Cache-Control"] = "no-cache"
+        return response
+
+    app.mount("/", StaticFiles(directory=directory, html=True), name="app")
+    return True
+
+
 def create_app() -> FastAPI:
     paths = appconfig.resolve_paths(os.environ, sourceDir.parent, Path.home(), False, None)
     app = FastAPI(title="RASTERFASTER generator API")
-    app.include_router(create_router(paths["libraryRoot"], paths["backupRoot"], paths["documentsRoot"]))
+    built = Path(os.environ.get("RF_GENERATOR_FRONTEND", sourceDir.parent / "frontend" / "3d-generator" / "dist" / "3d-generator" / "browser"))
+    app.include_router(create_router(paths["libraryRoot"], paths["backupRoot"], paths["documentsRoot"], built))
+    mount_app(app, built)
     return app
 
 
 if __name__ == "__main__":
-    uvicorn.run(create_app(), host="127.0.0.1", port=int(os.environ.get("RF_GENERATOR_PORT", "8101")))
+    uvicorn.run(create_app(), host="127.0.0.1", port=int(os.environ.get("RF_GENERATOR_PORT", "8101")),
+                timeout_graceful_shutdown=1)  # an open event stream must not keep Ctrl-C waiting

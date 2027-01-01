@@ -1,4 +1,5 @@
 """The label generator API (run: backend/.venv1/bin/python -m pytest GENERATOR). The real OpenSCAD run is skipped where OpenSCAD is not installed."""
+import asyncio
 import io
 import zipfile
 
@@ -73,3 +74,38 @@ def test_refuses_bad_input_and_foreign_files(client, fake, tmp_path):
 def test_openscad_makes_a_real_label(client):
     made = client.post("/api/generator/labels", json={"name": "Q", "line1": 'A"\\'})
     assert made.status_code == 201, made.text
+
+
+def test_serves_the_built_app_next_to_the_api(tmp_path):
+    (tmp_path / "index.html").write_text("app")
+    app = FastAPI()
+    app.get("/api/x")(lambda: "api")
+    assert generator.mount_app(app, tmp_path)
+    web = TestClient(app)
+    assert web.get("/").text == "app" and web.get("/").headers["Cache-Control"] == "no-cache"
+    assert web.get("/api/x").json() == "api"
+
+
+@pytest.mark.skipif(generator.openscad_path() is None, reason="OpenSCAD is not installed")
+def test_four_wide_label_is_80_mm_with_centred_text(client, tmp_path):
+    made = client.post("/api/generator/labels", json={"name": "narrow", "line1": "HH", "units": 4}).json()
+    for key, middle in (("plate", 40), ("letters", 40)):
+        xs = [float(line.split()[1]) for line in (tmp_path / "lib" / made[key]).read_text().splitlines() if line.strip().startswith("vertex")]
+        assert (min(xs) + max(xs)) / 2 == pytest.approx(middle, abs=0.3)
+    assert client.post("/api/generator/labels", json={"name": "n", "line1": "a", "units": 5}).status_code == 422
+
+
+def test_events_push_every_new_build(tmp_path):
+    async def connected():
+        return False
+
+    async def run():
+        stream = generator.build_events(tmp_path, connected, seconds=0)
+        assert (await anext(stream)).startswith(":")  # no build yet
+        (tmp_path / "ngsw.json").write_text('{"appData": {"version": "1.0.0"}}')
+        assert '"version": "1.0.0"' in await anext(stream)
+        assert (await anext(stream)).startswith(":")  # nothing new
+        (tmp_path / "ngsw.json").write_text('{"appData": {"version": "1.1.0"}}')
+        assert '"version": "1.1.0"' in await anext(stream)
+
+    asyncio.run(run())

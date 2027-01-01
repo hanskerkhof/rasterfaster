@@ -1,14 +1,15 @@
-import { Component, computed, HostListener, inject, signal, viewChild } from '@angular/core';
+import { Component, computed, ElementRef, HostListener, inject, signal, viewChild } from '@angular/core';
 import { Font } from 'three/examples/jsm/loaders/FontLoader.js';
 import { TTFLoader } from 'three/examples/jsm/loaders/TTFLoader.js';
 import { errorText, GeneratorApi, Info, Label } from './generator.api';
-import { LabelFields, layoutLabel } from './label-layout';
+import { LabelFields, layoutLabel, nameFromText } from './label-layout';
 import { LabelViewer } from './label-viewer';
+import { NewVersion } from './new-version';
 import { APP_VERSION } from './version';
 
-const widthKey = 'rasterfaster.generator.panelWidth', hiddenKey = 'rasterfaster.generator.panelHidden', draftKey = 'rasterfaster.generator.draft';
+const widthKey = 'rasterfaster.generator.panelWidth', hiddenKey = 'rasterfaster.generator.panelHidden', draftKey = 'rasterfaster.generator.draft', followKey = 'rasterfaster.generator.nameFollows';
 const defaultWidth = 360, minWidth = 260;
-const empty: LabelFields = { prefix: '27.1 NB LABELS', name: 'PLAY_06', line1: 'NB_PLAY_06', value1: '', line2: '', value2: '', capHeight: 0 };
+const empty: LabelFields = { prefix: '27.1 NB LABELS', name: '', line1: '', value1: '', line2: '', value2: '', capHeight: 0, units: 6 };
 
 function stored<T>(key: string, fallback: T): T {
   try { return (JSON.parse(localStorage.getItem(key) ?? 'null') as T | null) ?? fallback; } catch { return fallback; }
@@ -28,8 +29,12 @@ export class App {
   private readonly api = inject(GeneratorApi);
   private readonly viewer = viewChild.required(LabelViewer);
   protected readonly appVersion = APP_VERSION;
+  protected readonly newVersion = inject(NewVersion);
 
   protected readonly fields = signal<LabelFields>({ ...empty, ...stored<Partial<LabelFields>>(draftKey, {}) });
+  /** The file name follows Line 1, until one is typed or a saved label is opened. */
+  private readonly nameFollows = signal(stored(followKey, !this.fields().name));
+  private readonly line1 = viewChild.required<ElementRef<HTMLInputElement>>('line1Input');
   protected readonly info = signal<Info>({ widths: {}, folder: '', missing: [] });
   protected readonly font = signal<Font | null>(null);
   protected readonly labels = signal<Label[]>([]);
@@ -78,16 +83,34 @@ export class App {
   }
 
   protected set(key: keyof LabelFields, value: string | number) {
-    this.fields.update(f => ({ ...f, [key]: value }));
+    if (key === 'name') this.follow(!value); // emptied: it follows again
+    this.fields.update(f => ({ ...f, [key]: value, ...(key === 'line1' && this.nameFollows() ? { name: nameFromText(String(value)) } : {}) }));
     store(draftKey, this.fields());
     this.notice.set('');
   }
 
   protected edit(label: Label) {
-    const { prefix, name, line1, value1, line2, value2, capHeight } = label;
-    this.fields.set({ prefix, name, line1, value1, line2, value2, capHeight });
+    const { prefix, name, line1, value1, line2, value2, capHeight, units } = label;
+    this.follow(false);
+    this.fields.set({ prefix, name, line1, value1, line2, value2, capHeight, units });
     store(draftKey, this.fields());
     this.notice.set('');
+  }
+
+  /** An empty form, with the same width and prefix. */
+  protected newLabel() {
+    this.fields.update(({ prefix, units }) => ({ ...empty, prefix, units }));
+    this.follow(true);
+    store(draftKey, this.fields());
+    this.notice.set('');
+    this.error.set('');
+    this.folded.set(false);
+    setTimeout(() => this.line1().nativeElement.focus());
+  }
+
+  private follow(on: boolean) {
+    this.nameFollows.set(on);
+    store(followKey, on);
   }
 
   protected async save() {

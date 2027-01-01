@@ -9,6 +9,11 @@ npm run api    # the API, with the Python environment of backend/.venv1
 npm start      # http://localhost:4201   (in a second terminal)
 ```
 
+**As an installed app (PWA):** `npm run app` builds it and serves it together with the API on http://localhost:8101; open that in Chrome and
+choose **Install Rasterfaster Generator** in the address bar (Safari: File ▸ Add to Dock). The app needs the API running (`npm run api` after a build).
+
+A new build (`npm run build`) is announced to open apps at once: a **NEW** badge to reload.
+
 First time: `npm ci`. Needs OpenSCAD and the DIN Condensed font of macOS.
 
 **Save to library** makes `<prefix> <name>.stl` (black plate) and `<prefix> <name> LETTERS.stl` (white) with OpenSCAD from `GENERATOR/label.scad`, in

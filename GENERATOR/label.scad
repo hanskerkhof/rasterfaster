@@ -11,16 +11,19 @@ value2 = "";
 part = "both"; // [both:Preview both colours, plate:Black plate STL, letters:White letters STL]
 
 /* [Size] */
+grid_units = 6;  // [6:6 wide (120 mm), 4:4 wide (80 mm)]
 cap_height = 0;  // 0 = automatic (8 for one line, 6 for two), otherwise mm
 
 /* [Hidden] */
-plate       = [120, 20, 4];
-hole_x      = [10, 110];
+assert(grid_units == 4 || grid_units == 6, "grid_units must be 4 or 6");
+centred     = grid_units == 4;  // the narrow label has its text in the middle
+plate       = [grid_units * 20, 20, 4];
+hole_x      = [10, plate.x - 10];
 hole_d      = 8.5;
 sink_d      = 15.5;
 sink_depth  = 2.2;
-block       = [80, 14];   // white area behind the text
-block_pos   = [20, 3];
+block       = centred ? [43, 14] : [80, 14];   // white area behind the text
+block_pos   = centred ? [18.5, 3] : [20, 3];
 backing     = 0.6;        // white layer under the letters
 relief      = 0.6;        // thickness of the letters, flush with the top
 text_x      = 25;         // left edge of the text
@@ -66,12 +69,26 @@ function fit_cap(s, v, cap) =
     w <= text_right - x0 ? cap : cap * (text_right - x0) / w;
 
 wanted = cap_height > 0 ? cap_height : two_lines ? 6 : 8;
-cap = min(fit_cap(line1, value1, wanted), two_lines ? fit_cap(line2, value2, wanted) : wanted);
+
+// 6 wide: text from the left, the second column at a fixed place
+cap_left = min(fit_cap(line1, value1, wanted), two_lines ? fit_cap(line2, value2, wanted) : wanted);
+
+// 4 wide: centred; with values the two columns are centred together, half a letter height apart
+has_values = len(value1) > 0 || len(value2) > 0;
+label_units = max(units(line1), units(line2));
+value_units = max(units(value1), units(value2));
+factor = has_values ? (label_units + value_units) / 712 + 0.5 : label_units / 712;  // width per mm of letter height
+cap_centred = min(wanted, (block.x - 1) / max(factor, 0.001));
+
+cap = centred ? cap_centred : cap_left;
 if (cap < wanted) echo(str("Text is too long, letter height reduced to ", cap, " mm"));
-if (len(value1) > 0 && text_x + line_width(line1, cap) > column_x)
+if (!centred && len(value1) > 0 && text_x + line_width(line1, cap) > column_x)
     echo("WARNING: line1 runs into the value column");
-if (len(value2) > 0 && text_x + line_width(line2, cap) > column_x)
+if (!centred && len(value2) > 0 && text_x + line_width(line2, cap) > column_x)
     echo("WARNING: line2 runs into the value column");
+
+function row_x(s) = !centred ? text_x : plate.x / 2 - (has_values ? factor * cap : line_width(s, cap)) / 2;
+value_x = centred ? plate.x / 2 - factor * cap / 2 + label_units * cap / 712 + 0.5 * cap : column_x;
 
 module string_2d(s, x, y, cap) {
     for (i = [0 : 1 : len(s) - 1])
@@ -80,8 +97,8 @@ module string_2d(s, x, y, cap) {
 }
 
 module row(s, v, y) {
-    string_2d(s, text_x, y, cap);
-    string_2d(v, column_x, y, cap);
+    string_2d(s, row_x(s), y, cap);
+    string_2d(v, value_x, y, cap);
 }
 
 module text_2d() {

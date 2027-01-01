@@ -1,12 +1,13 @@
 {
   "name": "3d-generator",
-  "version": "0.1.0",
+  "version": "0.1.5",
   "scripts": {
     "start": "ng serve",
     "api": "../../backend/.venv1/bin/python ../../GENERATOR/api.py",
     "build": "ng build",
     "test": "ng test",
-    "lint": "ng lint"
+    "lint": "ng lint",
+    "app": "ng build && npm run api"
   },
   "private": true,
   "packageManager": "npm@11.19.0",
@@ -16,6 +17,7 @@
     "@angular/core": "^22.2.0",
     "@angular/forms": "^22.2.0",
     "@angular/platform-browser": "^22.2.0",
+    "@angular/service-worker": "^22.2.3",
     "rxjs": "~7.8.0",
     "three": "^0.186.1",
     "tslib": "^2.3.0"

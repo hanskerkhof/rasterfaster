@@ -1,4 +1,4 @@
-# One label per line:  file name | line1 | value1 | line2 | value2 | letter height in mm (optional)
+# One label per line:  file name | line1 | value1 | line2 | value2 | letter height in mm (optional) | width 4 or 6 (optional)
 PLAY_02      | NB_PLAY_02
 GPS          | GPS_SYNC_01
 TOUCH_01     | NB_TOUCH_01

@@ -22,7 +22,7 @@ CORE = ('unit="millimeter" xml:lang="en-US" '
 MODEL_REL = "http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"
 
 
-def read_stl(path):
+def read_stl(path, centre=CENTRE):
     data = path.read_bytes()
     if data.startswith(b"solid") and b"vertex" in data[:600]:
         points = [tuple(map(float, line.split()[1:4])) for line in data.splitlines()
@@ -33,7 +33,7 @@ def read_stl(path):
                   for i in range(count) for k in range(3)]
     index, triangles = {}, []
     for i in range(0, len(points), 3):
-        tri = [index.setdefault(tuple(round(c - o, 5) for c, o in zip(p, CENTRE)), len(index))
+        tri = [index.setdefault(tuple(round(c - o, 5) for c, o in zip(p, centre)), len(index))
                for p in points[i:i + 3]]
         if len(set(tri)) == 3:
             triangles.append(tri)
@@ -66,7 +66,10 @@ def build_3mf(entries, target):
         meshes, components, parts = [], [], []
         for k, (stl, slot) in enumerate(((plate, BLACK), (letters, WHITE))):
             part_id = group - 2 + k
-            meshes.append(mesh_object(part_id, *read_stl(stl)))
+            if k == 0:  # the plate says how wide this label is; the letters move with it
+                xs = [v[0] for v in read_stl(stl, (0, 0, 0))[0]]
+                centre = ((min(xs) + max(xs)) / 2, CENTRE[1], CENTRE[2])
+            meshes.append(mesh_object(part_id, *read_stl(stl, centre)))
             components.append(f'<component p:path="/3D/Objects/label_{n}.model" objectid="{part_id}"/>')
             parts.append(f'<part id="{part_id}" subtype="normal_part">{meta("name", stl.name)}'
                          f'{meta("matrix", "1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1")}{meta("extruder", slot)}</part>')

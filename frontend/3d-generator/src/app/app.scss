@@ -65,3 +65,8 @@ a.trash-button { text-decoration: none; } .trash-button.off { cursor: default; o
 .primary { margin-top: 4px; padding: 6px 12px; background: #2f6fed; color: #fff; border: 1px solid #000; border-radius: 5px; cursor: pointer; font: inherit; }
 .primary:disabled { opacity: .5; cursor: default; } .primary kbd { margin-left: 4px; font: inherit; font-size: 11px; opacity: .65; }
 .overlay.err { right: 300px; }
+.update { margin-left: auto; padding: 4px 12px; background: #2f8a4d; color: #fff; border: 1px solid #000; border-radius: 5px; cursor: pointer; white-space: nowrap; }
+.update:hover { background: #38a35c; }
+.tree .row em { margin-left: 6px; font-style: normal; font-weight: 400; font-size: 10px; opacity: .6; }
+.update b { margin-right: 6px; padding: 0 6px; font-size: 10px; letter-spacing: .08em; color: #1b1d22; background: #ffe066; border-radius: 8px; }
+.form .new { padding: 1px 8px; background: #31353f; color: inherit; border: 1px solid #000; border-radius: 4px; font: inherit; } .form .new:hover { background: #2f6fed; color: #fff; }

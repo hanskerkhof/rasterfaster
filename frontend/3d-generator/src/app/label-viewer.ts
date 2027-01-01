@@ -1,4 +1,4 @@
-import { afterNextRender, Component, DestroyRef, effect, ElementRef, inject, input, signal, viewChild } from '@angular/core';
+import { afterNextRender, Component, DestroyRef, effect, ElementRef, inject, input, signal, untracked, viewChild } from '@angular/core';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Font } from 'three/examples/jsm/loaders/FontLoader.js';
@@ -22,6 +22,10 @@ export class LabelViewer {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -2000, 2000);
   private readonly letters = new THREE.Group();
+  private readonly base = new THREE.Group();
+  /** Width of the plate that is drawn now (mm). */
+  private plateWidth = 0;
+  private view: 'top' | '3d' = 'top';
   private readonly white = new THREE.MeshStandardMaterial({ color: 0xf4f4f4, roughness: 0.7 });
   private readonly black = new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: 0.6 });
   private renderer?: THREE.WebGLRenderer;
@@ -35,13 +39,17 @@ export class LabelViewer {
     sun.position.set(-40, -60, 120);
     const grid = new THREE.GridHelper(300, 30, gridColor, gridColor);
     grid.rotation.x = Math.PI / 2;
-    grid.position.set(plate.x / 2, plate.y / 2, -0.05);
-    this.scene.add(sun, grid, this.plateMesh(), this.letters);
+    grid.position.set(60, plate.y / 2, -0.05);
+    this.scene.add(sun, grid, this.base, this.letters);
 
     effect(() => {
       const layout = this.layout(), widths = this.widths(), font = this.font();
       if (!this.ready()) return;
       this.rebuildLetters(layout, widths, font);
+      if (layout.width !== this.plateWidth) {
+        this.rebuildPlate(layout.width);
+        untracked(() => this.show(this.view));
+      }
       this.draw();
     });
 
@@ -55,14 +63,14 @@ export class LabelViewer {
       const resize = new ResizeObserver(() => this.resize());
       resize.observe(canvas);
       destroy.onDestroy(() => { resize.disconnect(); this.controls?.dispose(); this.renderer?.dispose(); });
-      this.show('top');
       this.ready.set(true);
     });
   }
 
   /** Puts the camera straight above the label, or looking at it from the front at an angle. */
   show(view: 'top' | '3d') {
-    const centre = new THREE.Vector3(plate.x / 2, plate.y / 2, plate.z);
+    this.view = view;
+    const centre = new THREE.Vector3(this.plateWidth / 2, plate.y / 2, plate.z);
     const offset = view === 'top' ? new THREE.Vector3(0, -0.001, 500) : new THREE.Vector3(-150, -320, 320);
     this.camera.position.copy(centre).add(offset);
     this.camera.zoom = 1;
@@ -78,7 +86,7 @@ export class LabelViewer {
     this.renderer.setSize(w, h, false);
     // the plate is framed in the space left of the form panel (when there is room for both)
     const covered = w > 600 ? 300 : 0;
-    const pxPerMm = Math.min((w - covered) / (plate.x * 1.15), h / (plate.y * 2));
+    const pxPerMm = Math.min((w - covered) / (120 * 1.15), h / (plate.y * 2));
     const halfW = w / pxPerMm / 2, halfH = h / pxPerMm / 2;
     Object.assign(this.camera, { left: -halfW, right: halfW, top: halfH, bottom: -halfH });
     this.camera.setViewOffset(w, h, covered / 2, 0, w, h);
@@ -90,16 +98,19 @@ export class LabelViewer {
     this.renderer?.render(this.scene, this.camera);
   }
 
-  private plateMesh(): THREE.Group {
+  private rebuildPlate(width: number) {
+    for (const mesh of this.base.children as THREE.Mesh[]) mesh.geometry.dispose();
+    this.base.clear();
+    this.plateWidth = width;
     const slab = (bottom: number, height: number, diameter: number) => {
-      const outline = new THREE.Shape().moveTo(0, 0).lineTo(plate.x, 0).lineTo(plate.x, plate.y).lineTo(0, plate.y).closePath();
-      for (const x of holes.x) outline.holes.push(new THREE.Path().absarc(x, plate.y / 2, diameter / 2, 0, Math.PI * 2, true));
+      const outline = new THREE.Shape().moveTo(0, 0).lineTo(width, 0).lineTo(width, plate.y).lineTo(0, plate.y).closePath();
+      for (const x of [10, width - 10]) outline.holes.push(new THREE.Path().absarc(x, plate.y / 2, diameter / 2, 0, Math.PI * 2, true));
       const mesh = new THREE.Mesh(new THREE.ExtrudeGeometry(outline, { depth: height, bevelEnabled: false, curveSegments: 48 }), this.black);
       mesh.position.z = bottom;
       return mesh;
     };
     const under = plate.z - holes.sinkDepth;
-    return new THREE.Group().add(slab(0, under, holes.through), slab(under, holes.sinkDepth, holes.sink));
+    this.base.add(slab(0, under, holes.through), slab(under, holes.sinkDepth, holes.sink));
   }
 
   private rebuildLetters(layout: Layout, widths: Widths, font: Font | null) {

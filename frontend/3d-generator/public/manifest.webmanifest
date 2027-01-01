@@ -1,0 +1,31 @@
+{
+  "name": "Rasterfaster Generator",
+  "short_name": "RF Generator",
+  "description": "Make RASTERFASTER parts, such as labels",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#1b1d22",
+  "background_color": "#1b1d22",
+  "icons": [
+    {
+      "src": "icons/icon-192x192-v1.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512x512-v1.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512x512-maskable-v1.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

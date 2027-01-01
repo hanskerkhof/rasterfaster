@@ -2,6 +2,27 @@
 
 Newest first. Every bullet starts with its scope: **FE** (frontend, `frontend/3d-tool`) or **BE** (API, `backend`).
 
+## 2027-01-01 - New label button (generator 0.1.5)
+
+### Added
+- **FE** (`frontend/3d-generator`): **New label** empties the form; the file name follows Line 1 until one is typed.
+
+## 2027-01-01 - New version badge (generator 0.1.4)
+
+### Added
+- **FE** (`new-version.ts`) and **BE** (`GENERATOR/api.py`, `GET /api/generator/events`): the API pushes every new build over server-sent events; the app shows a **NEW** badge in the toolbar and on its Dock icon, and reloads into it on a click.
+
+## 2027-01-01 - 4 wide labels (generator 0.1.3)
+
+### Added
+- **FE** (`frontend/3d-generator`) and **Tool** (`GENERATOR/label.scad`, `api.py`, `export.sh`, `make3mf.py`): a width choice, 6 wide (120 mm, as before) or 4 wide (80 mm) with the text centred between the holes.
+
+## 2027-01-01 - The generator is installable, with its own icon (generator 0.1.2)
+
+### Added
+- **FE** (`frontend/3d-generator`): a PWA (manifest, service worker, "Update available" button) with its own icon: the cube in orange with a white plus, so it is not mistaken for the 3d-tool.
+- **BE** (`GENERATOR/api.py`): serves the built app on port 8101 (`npm run app`).
+
 ## 2027-01-01 - Parts generator app, first kind: labels (generator 0.1.0)
 
 ### Added

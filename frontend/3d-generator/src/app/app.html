@@ -27,7 +27,7 @@
         <li [class.on]="label.id === currentId()">
           <input type="checkbox" [attr.aria-label]="'Put ' + label.id + ' in the 3MF'" [checked]="ticked().has(label.id)" (change)="tick(label.id, $any($event.target).checked)" />
           <button type="button" class="row" (click)="edit(label)">
-            <b>{{ label.id }}</b>
+            <b>{{ label.id }}@if (label.units === 4) { <em>4 wide</em> }</b>
             <small>{{ label.line1 }} {{ label.value1 }}@if (label.line2 || label.value2) { / {{ label.line2 }} {{ label.value2 }} }</small>
           </button>
           <button type="button" class="remove" title="Remove from the library" [attr.aria-label]="'Remove ' + label.id" (click)="remove(label)">🗑</button>
@@ -59,6 +59,11 @@
       <button type="button" [class.on]="view() === 'top'" (click)="show('top')">Top</button>
       <button type="button" [class.on]="view() === '3d'" (click)="show('3d')">3D</button>
     </div>
+    @if (newVersion.waiting(); as version) {
+      <button class="update" type="button" title="A newer version is ready: click to reload into it" (click)="newVersion.apply()"><b>NEW</b> {{ version ? 'v' + version : 'version' }} · reload</button>
+    } @else if (newVersion.waiting() === '') {
+      <button class="update" type="button" title="A newer build is ready: click to reload into it" (click)="newVersion.apply()"><b>NEW</b> build · reload</button>
+    }
   </div>
   <div class="stage">
     <app-label-viewer [layout]="layout()" [widths]="info().widths" [font]="font()" />
@@ -66,11 +71,16 @@
       <div class="panel-bar">
         <div class="bar-start"><span class="title">Label</span></div>
         <span></span>
-        <div class="bar-end"><button type="button" class="fold" [attr.aria-expanded]="!folded()" aria-label="Fold the label panel" (click)="folded.set(!folded())">{{ folded() ? '▸' : '▾' }}</button></div>
+        <div class="bar-end"><button type="button" class="new" title="Empty the form for another label" (click)="newLabel()">＋ New label</button><button type="button" class="fold" [attr.aria-expanded]="!folded()" aria-label="Fold the label panel" (click)="folded.set(!folded())">{{ folded() ? '▸' : '▾' }}</button></div>
       </div>
       @if (!folded()) {
         <div class="body">
-          <label>Line 1 <input [value]="fields().line1" (input)="set('line1', $any($event.target).value)" /></label>
+          <label>Width
+            <select (change)="set('units', +$any($event.target).value)">
+              @for (u of [6, 4]; track u) { <option [value]="u" [selected]="fields().units === u">{{ u }} wide ({{ u * 20 }} mm)</option> }
+            </select>
+          </label>
+          <label>Line 1 <input #line1Input [value]="fields().line1" (input)="set('line1', $any($event.target).value)" /></label>
           <label>Value 1 <input [value]="fields().value1" placeholder="second column" (input)="set('value1', $any($event.target).value)" /></label>
           <label>Line 2 <input [value]="fields().line2" placeholder="empty: one line" (input)="set('line2', $any($event.target).value)" /></label>
           <label>Value 2 <input [value]="fields().value2" (input)="set('value2', $any($event.target).value)" /></label>
@@ -84,7 +94,7 @@
             @for (s of ['·', '°', 'µ', 'Ω', '±', '–']; track s) { @if (info().widths[s]) { <code>{{ s }}</code> } }
           </div>
           <hr />
-          <label>File name <input [value]="fields().name" (input)="set('name', $any($event.target).value)" /></label>
+          <label>File name <input [value]="fields().name" placeholder="follows Line 1" (input)="set('name', $any($event.target).value)" /></label>
           <label>Prefix <input [value]="fields().prefix" (input)="set('prefix', $any($event.target).value)" /></label>
           @if (layout().unknown.length) { <p class="warn">Not in the label font: {{ layout().unknown.join(' ') }}</p> }
           @for (w of layout().warnings; track w) { <p class="warn">{{ w }}</p> }
