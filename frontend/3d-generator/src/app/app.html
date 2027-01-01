@@ -1,0 +1,98 @@
+<aside class="panel" [class.hidden]="panelHidden()" [attr.inert]="panelHidden() ? '' : null">
+  <div class="panel-resize" [class.active]="resizing()" role="separator" aria-orientation="vertical" aria-label="Resize the label list" tabindex="0"
+       [attr.aria-valuenow]="panelWidth()" title="Drag to resize · double-click for the default width"
+       (pointerdown)="resizeStart($event)" (pointermove)="resizeMove($event)" (pointerup)="resizeEnd()" (pointercancel)="resizeEnd()"
+       (dblclick)="setWidth(defaultWidth)" (keydown)="resizeKey($event)"></div>
+  <div class="panel-inner">
+    <header>
+      <span>RASTERFASTER <small class="version">GENERATOR v{{ appVersion }}</small></span>
+      <button class="panel-toggle" type="button" title="Hide the panel (⌘B)" aria-label="Hide the panel" (click)="togglePanel()">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="m16 10-2 2 2 2"/></svg>
+      </button>
+    </header>
+    <div class="controls">
+      <div class="filter">
+        <input type="text" placeholder="Filter labels…" aria-label="Filter labels" [value]="filter()" (input)="filter.set($any($event.target).value)" (keydown.escape)="filter.set('')" />
+        @if (filter()) { <button class="clear" type="button" aria-label="Clear filter" (click)="filter.set('')">✕</button> }
+      </div>
+      <div class="sort">
+        Sort
+        <button type="button" [class.on]="sortKey() === 'name'" (click)="sortKey.set('name')">Name</button>
+        <button type="button" [class.on]="sortKey() === 'date'" (click)="sortKey.set('date')">Date</button>
+        <button class="reload" type="button" title="Read the labels again" aria-label="Reload" (click)="load()">⟳</button>
+      </div>
+    </div>
+    <ul class="tree">
+      @for (label of shown(); track label.id) {
+        <li [class.on]="label.id === currentId()">
+          <input type="checkbox" [attr.aria-label]="'Put ' + label.id + ' in the 3MF'" [checked]="ticked().has(label.id)" (change)="tick(label.id, $any($event.target).checked)" />
+          <button type="button" class="row" (click)="edit(label)">
+            <b>{{ label.id }}</b>
+            <small>{{ label.line1 }} {{ label.value1 }}@if (label.line2 || label.value2) { / {{ label.line2 }} {{ label.value2 }} }</small>
+          </button>
+          <button type="button" class="remove" title="Remove from the library" [attr.aria-label]="'Remove ' + label.id" (click)="remove(label)">🗑</button>
+        </li>
+      } @empty {
+        <li class="hint">{{ labels().length ? 'Nothing matches.' : 'No labels yet: fill in the form and save.' }}</li>
+      }
+    </ul>
+    <div class="trash-bar">
+      @if (ticked().size) {
+        <a class="trash-button" [href]="projectUrl()" download="labels.3mf" title="A Bambu Studio project with the ticked labels, filaments set">⬇ Bambu 3MF ({{ ticked().size }})</a>
+      } @else {
+        <span class="trash-button off">Tick labels for a Bambu 3MF</span>
+      }
+    </div>
+  </div>
+</aside>
+<main>
+  <div class="toolbar">
+    @if (panelHidden()) {
+      <button class="panel-toggle" type="button" title="Show the panel (⌘B)" aria-label="Show the panel" (click)="togglePanel()">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="m14 10 2 2-2 2"/></svg>
+      </button>
+    }
+    <div class="modes" role="group" aria-label="Kind of part">
+      <button type="button" class="on">Labels</button>
+    </div>
+    <div class="modes" role="group" aria-label="View">
+      <button type="button" [class.on]="view() === 'top'" (click)="show('top')">Top</button>
+      <button type="button" [class.on]="view() === '3d'" (click)="show('3d')">3D</button>
+    </div>
+  </div>
+  <div class="stage">
+    <app-label-viewer [layout]="layout()" [widths]="info().widths" [font]="font()" />
+    <form class="float-panel form" (submit)="$event.preventDefault(); save()">
+      <div class="panel-bar">
+        <div class="bar-start"><span class="title">Label</span></div>
+        <span></span>
+        <div class="bar-end"><button type="button" class="fold" [attr.aria-expanded]="!folded()" aria-label="Fold the label panel" (click)="folded.set(!folded())">{{ folded() ? '▸' : '▾' }}</button></div>
+      </div>
+      @if (!folded()) {
+        <div class="body">
+          <label>Line 1 <input [value]="fields().line1" (input)="set('line1', $any($event.target).value)" /></label>
+          <label>Value 1 <input [value]="fields().value1" placeholder="second column" (input)="set('value1', $any($event.target).value)" /></label>
+          <label>Line 2 <input [value]="fields().line2" placeholder="empty: one line" (input)="set('line2', $any($event.target).value)" /></label>
+          <label>Value 2 <input [value]="fields().value2" (input)="set('value2', $any($event.target).value)" /></label>
+          <label>Height
+            <select (change)="set('capHeight', +$any($event.target).value)">
+              @for (h of [0, 8, 7, 6, 5, 4]; track h) { <option [value]="h" [selected]="fields().capHeight === h">{{ h ? h + ' mm' : 'Automatic (' + layout().cap.toFixed(1) + ' mm)' }}</option> }
+            </select>
+          </label>
+          <div class="symbols">
+            Copy:
+            @for (s of ['·', '°', 'µ', 'Ω', '±', '–']; track s) { @if (info().widths[s]) { <code>{{ s }}</code> } }
+          </div>
+          <hr />
+          <label>File name <input [value]="fields().name" (input)="set('name', $any($event.target).value)" /></label>
+          <label>Prefix <input [value]="fields().prefix" (input)="set('prefix', $any($event.target).value)" /></label>
+          @if (layout().unknown.length) { <p class="warn">Not in the label font: {{ layout().unknown.join(' ') }}</p> }
+          @for (w of layout().warnings; track w) { <p class="warn">{{ w }}</p> }
+          <button type="submit" class="primary" [disabled]="!canSave()">{{ busy() ? 'Making the STL files…' : exists() ? 'Replace in library' : 'Save to library' }} <kbd>⌘S</kbd></button>
+        </div>
+      }
+    </form>
+    @if (error()) { <div class="overlay err" role="alert">{{ error() }}</div> }
+    @if (notice()) { <div class="notice" role="status">{{ notice() }}</div> }
+  </div>
+</main>

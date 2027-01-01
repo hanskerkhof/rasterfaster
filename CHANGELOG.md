@@ -2,6 +2,15 @@
 
 Newest first. Every bullet starts with its scope: **FE** (frontend, `frontend/3d-tool`) or **BE** (API, `backend`).
 
+## 2027-01-01 - Parts generator app, first kind: labels (generator 0.1.0)
+
+### Added
+- **FE** (`frontend/3d-generator`): a second Angular app (port 4201) with the layout and look of the 3d-tool: live 3D preview of a label while typing, a list of the generated labels, and a Bambu Studio 3MF of the ticked ones. The 3d-tool is not changed.
+- **BE** (`GENERATOR/api.py`, port 8101, separate from the 3d-tool's API): makes the two STL files with OpenSCAD from `label.scad` and keeps them in the library under `GENERATED/LABELS`.
+
+### Changed
+- **Tool** (`GENERATOR/label.scad`, `make3mf.py`): text curves have 24 segments instead of 64, about half the OpenSCAD time; the 3MF builder can be used by the API.
+
 ## 2027-01-01 - Label generator (0.12.40)
 
 ### Added

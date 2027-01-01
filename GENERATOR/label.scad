@@ -76,7 +76,7 @@ if (len(value2) > 0 && text_x + line_width(line2, cap) > column_x)
 module string_2d(s, x, y, cap) {
     for (i = [0 : 1 : len(s) - 1])
         translate([x + units([for (j = [0 : 1 : i - 1]) s[j]]) * cap / 712, y])
-            text(s[i], size = cap / (0.712 * 100 / 72), font = font, $fn = 64);
+            text(s[i], size = cap / (0.712 * 100 / 72), font = font, $fn = 24);
 }
 
 module row(s, v, y) {

@@ -1,0 +1,67 @@
+/* The layout and the look of the 3d-tool (its app.scss), with the parts this app has. */
+:host { position: fixed; inset: 0; /* fills the viewport as the browser reports it, unlike 100vh */ display: grid; grid-template-columns: 360px 1fr; /* the width is bound from app.ts */ grid-template-rows: minmax(0, 1fr); /* one row that fills the height (an auto row only grew to its content in Chrome: black band below) */ color: #dde1e8; font: 13px/1.4 system-ui, sans-serif; }
+.panel { position: relative; min-width: 0; background: #23262d; border-right: 1px solid #000; overflow: hidden; }
+.panel-inner { position: absolute; top: 0; bottom: 0; right: 0; width: var(--panel-w); display: flex; flex-direction: column; }
+.panel.hidden { border-right-width: 0; }
+.panel.hidden .panel-resize { pointer-events: none; }
+.panel-toggle { display: inline-flex; align-items: center; justify-content: center; padding: 3px 6px; background: transparent; color: inherit; border: 1px solid transparent; border-radius: 4px; cursor: pointer; opacity: .75; }
+.panel-toggle:hover { opacity: 1; background: #31353f; border-color: #000; }
+.panel-toggle.show { margin-right: 4px; }
+.panel-resize { position: absolute; top: 0; bottom: 0; right: 0; width: 6px; cursor: col-resize; z-index: 3; touch-action: none; }
+.panel-resize:hover, .panel-resize.active, .panel-resize:focus-visible { background: #2f6fed; outline: none; }
+.panel header { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; font-weight: 700; letter-spacing: .08em; border-bottom: 1px solid #000; }
+.tree { position: relative; flex: 1; min-height: 0; }
+main { display: flex; flex-direction: column; min-width: 0; }
+.toolbar { display: flex; align-items: center; gap: 16px; padding: 8px 12px; background: #23262d; border-bottom: 1px solid #000; }
+.modes { display: flex; }
+.modes button { padding: 5px 12px; background: #31353f; color: inherit; border: 1px solid #000; cursor: pointer; }
+.modes button:first-child { border-radius: 5px 0 0 5px; } .modes button:last-child { border-radius: 0 5px 5px 0; }
+.modes button.on { background: #2f6fed; color: #fff; }
+.modes button:only-child { border-radius: 5px; }
+.modes kbd { margin-left: 4px; font: inherit; font-size: 11px; opacity: .55; }
+.modes button.on kbd { opacity: .8; }
+.stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.overlay { position: absolute; top: 12px; left: 12px; padding: 6px 10px; background: rgba(0,0,0,.6); border-radius: 4px; }
+.overlay.err { color: #ff8a8a; }
+.controls { padding: 8px; display: flex; flex-direction: column; gap: 6px; border-bottom: 1px solid #000; }
+.filter { position: relative; }
+.filter input { box-sizing: border-box; width: 100%; padding: 6px 64px 6px 8px; background: #1b1d22; color: inherit; border: 1px solid #000; border-radius: 4px; }
+.filter input:focus { outline: 1px solid #2f6fed; }
+.clear { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; opacity: .6; cursor: pointer; }
+.clear:hover { opacity: 1; background: rgba(255,255,255,.12); }
+.sort { display: flex; align-items: center; gap: 6px; font-size: 12px; opacity: .9; }
+.sort button { padding: 2px 8px; background: #31353f; color: inherit; border: 1px solid #000; border-radius: 4px; cursor: pointer; }
+.sort button.on { background: #2f6fed; color: #fff; }
+.hint { padding: 6px 12px; opacity: .5; font-style: italic; }
+.sort .reload { display: inline-flex; align-items: center; justify-content: center; padding: 3px 7px; margin-left: auto; }
+.version { margin-left: 6px; font-weight: 400; font-size: 10px; opacity: .5; font-family: ui-monospace, monospace; }
+.notice { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 6; padding: 6px 12px; background: rgba(35,38,45,.95); border: 1px solid rgba(255,255,255,.18); border-radius: 8px; font-size: 12px; }
+.trash-bar { flex: none; display: flex; gap: 4px; padding: 4px 8px; border-top: 1px solid #000; }
+.trash-button { padding: 3px 10px; background: transparent; color: inherit; border: 1px solid transparent; border-radius: 4px; font: inherit; font-size: 12px; opacity: .75; cursor: pointer; }
+.trash-button:hover { background: rgba(255,255,255,.08); opacity: 1; }
+.trash-button .count { margin-left: 6px; padding: 0 6px; font-size: 10px; background: #31353f; border-radius: 8px; }
+.trash-button kbd { margin-left: 4px; font: inherit; font-size: 11px; opacity: .55; }
+
+/* the generator's own */
+.tree { margin: 0; padding: 4px 0; list-style: none; overflow-y: auto; }
+.tree li { display: flex; align-items: center; gap: 6px; padding: 0 8px; }
+.tree li.on { background: #1f3358; }
+.tree li:hover { background: rgba(255,255,255,.07); }
+.tree .row { flex: 1; min-width: 0; padding: 4px 0; text-align: left; background: transparent; border: 0; color: inherit; font: inherit; cursor: pointer; }
+.tree .row b, .tree .row small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .tree .row b { font-weight: 600; } .tree .row small { opacity: .6; font-size: 11px; }
+.tree .remove { background: transparent; border: 0; cursor: pointer; opacity: .45; } .tree .remove:hover { opacity: 1; }
+.sort .reload { background: #31353f; }
+a.trash-button { text-decoration: none; } .trash-button.off { cursor: default; opacity: .45; }
+.form { position: absolute; top: 12px; right: 12px; width: 280px; max-height: calc(100% - 24px); display: flex; flex-direction: column; }
+.form .panel-bar { cursor: default; }
+.form .fold { background: transparent; border: 0; color: inherit; }
+.body { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px 10px; overflow-y: auto; }
+.body label { display: grid; grid-template-columns: 70px 1fr; align-items: center; gap: 6px; }
+.body input, .body select { min-width: 0; padding: 5px 8px; background: #1b1d22; color: inherit; border: 1px solid #000; border-radius: 4px; font: inherit; }
+.body input:focus { outline: 1px solid #2f6fed; }
+.body hr { width: 100%; border: 0; border-top: 1px solid rgba(255,255,255,.12); }
+.symbols { opacity: .7; } .symbols code { margin-left: 6px; font-size: 14px; user-select: all; }
+.warn { margin: 0; color: #ffe066; }
+.primary { margin-top: 4px; padding: 6px 12px; background: #2f6fed; color: #fff; border: 1px solid #000; border-radius: 5px; cursor: pointer; font: inherit; }
+.primary:disabled { opacity: .5; cursor: default; } .primary kbd { margin-left: 4px; font: inherit; font-size: 11px; opacity: .65; }
+.overlay.err { right: 300px; }

@@ -51,28 +51,20 @@ def meta(key, value):
     return f'<metadata key="{key}" value={quoteattr(str(value))}/>'
 
 
-def main():
-    names = sys.argv[1:]
-    if not names:
-        for line in (HERE / "labels.txt").read_text().splitlines():
-            line = line.strip()
-            if line and not line.startswith("#"):
-                names.append(line.split("|")[0].strip())
+def build_3mf(entries, target):
+    """Writes a Bambu Studio project to `target` (a path or a file object). `entries`: [(title, plate stl, letters stl)]."""
     slots = [(x, y) for x in COLUMNS_X for y in ROWS_Y]
-    if len(names) > len(slots):
-        sys.exit(f"{len(names)} labels do not fit on one plate (max {len(slots)})")
+    if len(entries) > len(slots):
+        raise ValueError(f"{len(entries)} labels do not fit on one plate (max {len(slots)})")
 
     settings = json.loads((HERE / "bambu_settings.config").read_text())
     settings["wipe_tower_x"], settings["wipe_tower_y"] = [str(TOWER[0])], [str(TOWER[1])]
 
     files, objects, items, configs, instances, rels = {}, [], [], [], [], []
-    for n, (name, (x, y)) in enumerate(zip(names, slots), 1):
+    for n, ((title, plate, letters), (x, y)) in enumerate(zip(entries, slots), 1):
         group = 3 * n
         meshes, components, parts = [], [], []
-        for k, (suffix, slot) in enumerate((("", BLACK), (" LETTERS", WHITE))):
-            stl = HERE / "out" / f"27.1 NB LABELS {name}{suffix}.stl"
-            if not stl.exists():
-                sys.exit(f"Missing {stl.name}: run export.sh first")
+        for k, (stl, slot) in enumerate(((plate, BLACK), (letters, WHITE))):
             part_id = group - 2 + k
             meshes.append(mesh_object(part_id, *read_stl(stl)))
             components.append(f'<component p:path="/3D/Objects/label_{n}.model" objectid="{part_id}"/>')
@@ -82,7 +74,7 @@ def main():
         rels.append(f'<Relationship Target="/3D/Objects/label_{n}.model" Id="rel-{n}" Type="{MODEL_REL}"/>')
         objects.append(f'<object id="{group}" type="model"><components>{"".join(components)}</components></object>')
         items.append(f'<item objectid="{group}" transform="1 0 0 0 1 0 0 0 1 {x} {y} {CENTRE[2]}" printable="1"/>')
-        configs.append(f'<object id="{group}">{meta("name", "NB LABELS " + name)}'
+        configs.append(f'<object id="{group}">{meta("name", title)}'
                        f'{meta("extruder", BLACK)}{"".join(parts)}</object>')
         instances.append(f'<model_instance>{meta("object_id", group)}{meta("instance_id", 0)}'
                          f'{meta("identify_id", 100 + n)}</model_instance>')
@@ -104,13 +96,34 @@ def main():
         f'{"".join(instances)}</plate></config>')
     files["Metadata/project_settings.config"] = json.dumps(settings, indent=4)
 
-    target = HERE / "out" / "labels.3mf"
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as z:
         for path, text in files.items():
             if not text.startswith(("<?xml", "{")):
                 text = '<?xml version="1.0" encoding="UTF-8"?>\n' + text
             z.writestr(path, text)
+
+
+def main():
+    names = sys.argv[1:]
+    if not names:
+        for line in (HERE / "labels.txt").read_text().splitlines():
+            line = line.strip()
+            if line and not line.startswith("#"):
+                names.append(line.split("|")[0].strip())
+    entries = []
+    for name in names:
+        plate, letters = (HERE / "out" / f"27.1 NB LABELS {name}{suffix}.stl" for suffix in ("", " LETTERS"))
+        for stl in (plate, letters):
+            if not stl.exists():
+                sys.exit(f"Missing {stl.name}: run export.sh first")
+        entries.append(("NB LABELS " + name, plate, letters))
+    target = HERE / "out" / "labels.3mf"
+    try:
+        build_3mf(entries, target)
+    except ValueError as error:
+        sys.exit(str(error))
     print(f"{target}  ({len(names)} labels)")
 
 
-main()
+if __name__ == "__main__":
+    main()

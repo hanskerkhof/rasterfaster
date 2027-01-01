@@ -40,6 +40,8 @@ DELETE /api/documents/{id}   delete -> 204
 
 `GENERATOR/` makes the black-and-white text labels for printing (OpenSCAD + Bambu Studio); it is separate from the app. See [GENERATOR/README.md](GENERATOR/README.md).
 
+The same in a web page with a live preview, saving into the library: [frontend/3d-generator](frontend/3d-generator/README.md) (port 4201, with its own API on 8101).
+
 ## 3MF export (Bambu Studio)
 
 ```
