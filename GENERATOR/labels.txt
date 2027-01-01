@@ -1,0 +1,6 @@
+# One label per line:  file name | line1 | value1 | line2 | value2 | letter height in mm (optional)
+PLAY_02      | NB_PLAY_02
+GPS          | GPS_SYNC_01
+TOUCH_01     | NB_TOUCH_01
+PSU 24V-2A   | INPUT | 100-240Vac · 1.5A | OUTPUT | 24Vdc · 2A
+PSU USB-C 5V 2.1A | USB-C | 5Vdc · 2.1A | | | 6

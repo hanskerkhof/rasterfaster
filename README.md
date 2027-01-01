@@ -36,6 +36,10 @@ PUT    /api/documents/{id}   replace {name, items}   (404 if it doesn't exist)
 DELETE /api/documents/{id}   delete -> 204
 ```
 
+## Label generator
+
+`GENERATOR/` makes the black-and-white text labels for printing (OpenSCAD + Bambu Studio); it is separate from the app. See [GENERATOR/README.md](GENERATOR/README.md).
+
 ## 3MF export (Bambu Studio)
 
 ```

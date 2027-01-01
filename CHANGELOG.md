@@ -2,6 +2,11 @@
 
 Newest first. Every bullet starts with its scope: **FE** (frontend, `frontend/3d-tool`) or **BE** (API, `backend`).
 
+## 2027-01-01 - Label generator (0.12.40)
+
+### Added
+- **Tool** (`GENERATOR/`): makes the 120 x 20 mm labels from a list of texts. `label.scad` (OpenSCAD) builds the black plate and the white letters, `export.sh` writes both STL files for every line of `labels.txt`, and `make3mf.py` bundles them into a Bambu Studio project with the filaments set.
+
 ## 2026-11-10 - Rendering panel: thumbnails in the queue (0.12.39)
 
 ### Changed
